@@ -1,0 +1,35 @@
+import '../utils/json_helpers.dart';
+
+class ScheduleData {
+  final Map<String, dynamic> student;
+  final List<DaySchedule> weeklySchedule;
+  final Map<String, dynamic> summary;
+
+  const ScheduleData({
+    required this.student,
+    required this.weeklySchedule,
+    required this.summary,
+  });
+
+  factory ScheduleData.fromJson(Map<String, dynamic> json) => ScheduleData(
+        student: asStringMap(json['student']) ?? {},
+        weeklySchedule: (json['weekly_schedule'] as List? ?? [])
+            .map((d) => DaySchedule.fromJson(Map<String, dynamic>.from(d as Map)))
+            .toList(),
+        summary: asStringMap(json['summary']) ?? {},
+      );
+}
+
+class DaySchedule {
+  final String day;
+  final List<Map<String, dynamic>> classes;
+
+  const DaySchedule({required this.day, required this.classes});
+
+  factory DaySchedule.fromJson(Map<String, dynamic> json) => DaySchedule(
+        day: asString(json['day']),
+        classes: (json['classes'] as List? ?? [])
+            .map((c) => Map<String, dynamic>.from(c as Map))
+            .toList(),
+      );
+}
