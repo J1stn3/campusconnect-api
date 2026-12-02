@@ -4,6 +4,7 @@ import 'announcements_screen.dart';
 import 'events_screen.dart';
 import 'schedule_screen.dart';
 import 'notifications_screen.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,9 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final result = await ApiService().getNotifications();
       if (!mounted) return;
       setState(() => _unreadCount = (result['unread_count'] as num?)?.toInt() ?? 0);
-    } catch (_) {
-      // Badge stays 0 if the request fails.
-    }
+    } catch (_) {}
   }
 
   void _onNotificationRead() {
@@ -44,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const EventsScreen(),
       const ScheduleScreen(),
       NotificationsScreen(onNotificationRead: _onNotificationRead),
+      const ProfileScreen(),
     ];
 
     return Scaffold(
@@ -75,6 +75,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(Icons.notifications),
             ),
             label: 'Alerts',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
           ),
         ],
       ),

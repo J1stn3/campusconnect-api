@@ -2,147 +2,118 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
+import 'auth_interceptor.dart';
 
 class AuthService {
-  static const String tokenKey = "auth_token";
-  static const String userKey = "auth_user";
-
-  static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(tokenKey);
+  static final AuthService _instance = AuthService._internal();
+  factory AuthService() => _instance;
+  AuthService._internal() {
+    _init();
   }
 
-  static Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(tokenKey, token);
-  }
+  late final Dio _dio;
 
-  static Future<void> saveUser(Map<String, dynamic> user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(userKey, jsonEncode(user));
-  }
-
-  static Future<Map<String, dynamic>?> getCurrentUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userStr = prefs.getString(userKey);
-    if (userStr == null) return null;
-    try {
-      return jsonDecode(userStr) as Map<String, dynamic>;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<String> getUserRole() async {
-    final user = await getCurrentUser();
-    return user?['role']?.toString().toLowerCase() ?? 'student';
-  }
-
-  static Future<void> clearSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(tokenKey);
-    await prefs.remove(userKey);
-  }
-
-  static Future<bool> isAuthenticated() async {
-    final token = await getToken();
-    return token != null && token.isNotEmpty;
-  }
-
-  static Future<Map<String, dynamic>> login({
-    required String email,
-    required String password,
-  }) async {
-    final dio = Dio(BaseOptions(
+  void _init() {
+    _dio = Dio(BaseOptions(
       baseUrl: AppConfig.baseUrl,
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
       headers: {
-        "Accept": "application/json",
-        "Content-Type": "application/json",
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
       },
     ));
-
-    final response = await dio.post("/auth/login", data: {
-      "email": email.trim(),
-      "password": password,
-    });
-
-    final data = response.data["data"] ?? response.data;
-    final token = data["token"] as String?;
-    final user = data["user"] as Map<String, dynamic>?;
-
-    if (token != null) {
-      await saveToken(token);
-    }
-    if (user != null) {
-      await saveUser(user);
-    }
-
-    return data as Map<String, dynamic>;
+    _dio.interceptors.add(AuthInterceptor());
   }
 
-  static Future<Map<String, dynamic>> register({
+  Future<Map<String, dynamic>> login(String email, String password) async {
+    final response = await _dio.post('/auth/login', data: {
+      'email': email,
+      'password': password,
+    });
+    final data = Map<String, dynamic>.from(response.data['data'] as Map);
+    await _saveAuthData(data);
+    return Map<String, dynamic>.from(data['user'] as Map);
+  }
+
+  Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String password,
-    required String passwordConfirmation,
-    String role = 'student',
+    String? passwordConfirmation,
     String? studentId,
   }) async {
-    final dio = Dio(BaseOptions(
-      baseUrl: AppConfig.baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-      headers: {
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-      },
-    ));
-
-    final payload = <String, dynamic>{
-      "name": name.trim(),
-      "email": email.trim(),
-      "password": password,
-      "password_confirmation": passwordConfirmation,
-      "role": role.toLowerCase(),
-    };
-    if (studentId != null && studentId.trim().isNotEmpty) {
-      payload["student_id"] = studentId.trim();
-    }
-
-    final response = await dio.post("/auth/register", data: payload);
-    final data = response.data["data"] ?? response.data;
-    final token = data["token"] as String?;
-    final user = data["user"] as Map<String, dynamic>?;
-
-    if (token != null) {
-      await saveToken(token);
-    }
-    if (user != null) {
-      await saveUser(user);
-    }
-
-    return data as Map<String, dynamic>;
+    final response = await _dio.post('/auth/register', data: {
+      'name': name,
+      'email': email,
+      'password': password,
+      'password_confirmation': passwordConfirmation ?? password,
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final data = Map<String, dynamic>.from(response.data['data'] as Map);
+    await _saveAuthData(data);
+    return Map<String, dynamic>.from(data['user'] as Map);
   }
 
-  static Future<void> logout() async {
+  Future<Map<String, dynamic>> getMe() async {
+    final response = await _dio.get('/auth/me');
+    final user = Map<String, dynamic>.from(response.data['data'] as Map);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_data', jsonEncode(user));
+    return user;
+  }
+
+  Future<void> logout() async {
     try {
-      final token = await getToken();
-      if (token != null) {
-        final dio = Dio(BaseOptions(
-          baseUrl: AppConfig.baseUrl,
-          headers: {
-            "Accept": "application/json",
-            "Authorization": "Bearer $token",
-          },
-        ));
-        await dio.post("/auth/logout");
-      }
-    } catch (_) {
-      // Ignore network failure on logout
-    } finally {
-      await clearSession();
-    }
+      await _dio.post('/auth/logout');
+    } catch (_) {}
+    await clearAuthData();
+  }
+
+  Future<Map<String, dynamic>> updateProfile({
+    String? name,
+    String? studentId,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (name != null) payload['name'] = name;
+    if (studentId != null) payload['student_id'] = studentId;
+    final response = await _dio.put('/auth/profile', data: payload);
+    final user = Map<String, dynamic>.from(response.data['data'] as Map);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_data', jsonEncode(user));
+    return user;
+  }
+
+  Future<Map<String, dynamic>?> getCachedUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final json = prefs.getString('user_data');
+    if (json == null) return null;
+    return jsonDecode(json) as Map<String, dynamic>;
+  }
+
+  Future<void> _saveAuthData(Map<String, dynamic> data) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_token', data['token'] as String);
+    await prefs.setString('user_data', jsonEncode(data['user']));
+  }
+
+  Future<void> clearAuthData() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('auth_token');
+    await prefs.remove('user_data');
+  }
+
+  static Future<bool> isAuthenticated() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token');
+    return token != null && token.isNotEmpty;
+  }
+
+  static Future<Map<String, dynamic>?> getCurrentUser() {
+    return AuthService().getCachedUser();
+  }
+
+  static Future<void> clearSession() {
+    return AuthService().clearAuthData();
   }
 }

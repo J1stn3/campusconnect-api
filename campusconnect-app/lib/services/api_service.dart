@@ -1,41 +1,9 @@
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/announcement.dart';
 import '../models/event.dart';
 import '../models/schedule.dart';
 import '../config.dart';
-import '../main.dart' show navigatorKey;
-import 'auth_service.dart';
-
-class _AuthInterceptor extends QueuedInterceptor {
-  @override
-  void onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    if (token != null && token.isNotEmpty) {
-      options.headers['Authorization'] = 'Bearer $token';
-    }
-    handler.next(options);
-  }
-
-  @override
-  void onError(
-    DioException err,
-    ErrorInterceptorHandler handler,
-  ) async {
-    if (err.response?.statusCode == 401) {
-      await AuthService.clearSession();
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false,
-      );
-    }
-    handler.next(err);
-  }
-}
+import 'auth_interceptor.dart';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
@@ -57,7 +25,7 @@ class ApiService {
         'Content-Type': 'application/json',
       },
     ));
-    _dio.interceptors.add(_AuthInterceptor());
+    _dio.interceptors.add(AuthInterceptor());
   }
 
   static String errorMessage(Object error, String fallback) {
