@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StudentRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('student_number') === '') {
+            $this->merge(['student_number' => null]);
+        }
+    }
+
+    public function rules(): array
+    {
+        $student = $this->route('student');
+        $studentId = is_object($student) ? $student->id : $student;
+
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required', 'email', 'max:255',
+                Rule::unique('students', 'email')->ignore($studentId),
+            ],
+            'course' => ['required', 'string', 'max:100'],
+            'year_level' => ['required', 'integer', 'min:1', 'max:5'],
+            'student_number' => [
+                'nullable', 'string', 'max:50',
+                Rule::unique('students', 'student_number')->ignore($studentId),
+            ],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.unique' => 'This email is already registered.',
+            'student_number.unique' => 'This student number is already in use.',
+        ];
+    }
+}

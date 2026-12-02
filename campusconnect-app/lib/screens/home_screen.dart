@@ -5,6 +5,7 @@ import 'events_screen.dart';
 import 'schedule_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
+import '../features/students/presentation/screens/student_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -41,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final screens = [
       const AnnouncementsScreen(),
       const EventsScreen(),
+      const StudentListScreen(),
       const ScheduleScreen(),
       NotificationsScreen(onNotificationRead: _onNotificationRead),
       const ProfileScreen(),
@@ -54,6 +56,8 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
+        selectedFontSize: 12,
+        unselectedFontSize: 11,
         onTap: (index) => setState(() => _currentIndex = index),
         items: [
           const BottomNavigationBarItem(
@@ -63,6 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const BottomNavigationBarItem(
             icon: Icon(Icons.event),
             label: 'Events',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.school_outlined),
+            label: 'Students',
           ),
           const BottomNavigationBarItem(
             icon: Icon(Icons.calendar_month),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class UserProfileButton extends StatelessWidget {
   const UserProfileButton({super.key});
@@ -8,7 +9,7 @@ class UserProfileButton extends StatelessWidget {
     return IconButton(
       tooltip: 'My Profile',
       icon: const Icon(Icons.account_circle),
-      onPressed: () => Navigator.pushNamed(context, '/profile'),
+      onPressed: () => context.push('/profile'),
     );
   }
 }

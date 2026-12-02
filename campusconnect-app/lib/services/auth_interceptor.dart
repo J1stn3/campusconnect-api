@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app_navigator.dart';
 
@@ -30,10 +31,7 @@ class AuthInterceptor extends QueuedInterceptor {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('auth_token');
       await prefs.remove('user_data');
-      navigatorKey.currentState?.pushNamedAndRemoveUntil(
-        '/login',
-        (route) => false,
-      );
+      navigatorKey.currentContext?.go('/login');
     }
     handler.next(err);
   }

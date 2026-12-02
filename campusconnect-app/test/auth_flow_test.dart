@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:campusconnect/main.dart';
@@ -13,7 +14,7 @@ void main() {
   });
 
   testWidgets('MaterialApp starts on splash and registers auth routes', (tester) async {
-    await tester.pumpWidget(const CampusConnectApp());
+    await tester.pumpWidget(const ProviderScope(child: CampusConnectApp()));
     expect(find.text('CampusConnect'), findsWidgets);
     expect(navigatorKey, isNotNull);
   });
